@@ -1,0 +1,212 @@
+# DocChat — Chat With Your Documents
+
+Sign up, upload your own PDFs, and ask questions in plain language. Answers come
+**only** from your documents, with **citations you can check**, and an honest
+*"I couldn't find that"* when the documents don't contain the answer.
+
+Built from scratch with retrieval-augmented generation (RAG). TypeScript
+throughout: Next.js + Tailwind frontend, Express backend, Postgres + pgvector.
+
+> **Live demo:** _<add your deployed URL here after deploying — see [Deploy](#deploy)>_
+
+---
+
+## Quick start (one command)
+
+Prerequisites: **Docker** and two free API keys —
+[Groq](https://console.groq.com) (LLM + vision) and
+[Voyage AI](https://dashboard.voyageai.com) (embeddings).
+
+```bash
+# from the repo root
+export GROQ_API_KEY=your_groq_key
+export VOYAGE_API_KEY=your_voyage_key
+docker compose up --build
+```
+
+Then open **http://localhost:3000**, sign up, and upload a PDF.
+
+- Web: http://localhost:3000
+- API: http://localhost:4000 (`/health` for a liveness check)
+- Postgres: localhost:**5433** (mapped off 5432 to avoid clashing with a local Postgres)
+
+Everything is free to run: Groq and Voyage both have free tiers, and the whole
+stack runs locally in Docker at no cost.
+
+---
+
+## How it works
+
+### The flow
+
+```
+Upload PDF ──► render each page to an image ──► vision model → Markdown (tables preserved)
+          └──► chunk (table-aware) ──► embed (Voyage) ──► store vectors in pgvector
+
+Ask a question ──► embed question ──► cosine search over YOUR current-version chunks
+              └──► relevance gate ──► grounded LLM answer with [n] citations  ─or─  honest refusal
+```
+
+### How each user need from the brief is met
+
+| What users said | How DocChat handles it |
+|---|---|
+| *"A wrong answer is worse than no answer. I need to see where each answer came from."* | A **relevance gate** refuses before calling the LLM when nothing retrieved is similar enough. The LLM is instructed to answer **only** from the provided sources and to emit `INSUFFICIENT_CONTEXT` otherwise. Every answer carries **citations** (document + page + snippet) built from the sources the model actually cited. |
+| *"My documents are private."* | Strict multi-tenancy: a single `authRequired` middleware resolves the user from an httpOnly JWT cookie, and **every** database query is filtered by `user_id`. There is no code path that reads chunks without that filter. A test asserts user B gets a 404/empty for user A's data. |
+| *"I upload a newer version — answers can't come from the old one."* | Uploading a file with an existing name creates a **new version** under the same document. Retrieval filters `version_id = current_version_id`, so **old versions never surface**. The new version only becomes current once fully ingested. |
+| *"Long PDFs full of tables."* | Ingestion renders each page to an image and uses a **multimodal model to produce Markdown that preserves tables**, with plain-text extraction as an automatic per-page fallback. The chunker **never splits a table** across chunks. |
+| *"I don't always know what's in my documents."* | Good semantic retrieval surfaces relevant passages; the refusal behavior means unknown content is reported, not fabricated. |
+| *"When I delete something, I expect it to be gone."* | Deleting a document runs a single transaction that **hard-deletes** the document, all versions, all chunks + embeddings, and chat references. No soft-delete flags. A test verifies chunk count is 0 afterward. |
+
+### Architecture
+
+```
+apps/web   Next.js (App Router) + Tailwind    → Vercel
+apps/api   Express + TypeScript               → Render (Docker)
+           Postgres + pgvector                → Render managed Postgres
+packages/shared   Shared API-contract types (used by both ends)
+```
+
+- **Models (free tiers):** Groq `llama-3.3-70b-versatile` (answers),
+  Groq `llama-4-scout` (page-image → Markdown), Voyage `voyage-3.5-lite`
+  (1024-dim embeddings). All behind a thin provider seam in `apps/api/src/ai/`,
+  so switching to OpenAI/Anthropic keys is a localized change.
+- **Ingestion is asynchronous:** upload returns immediately with a `processing`
+  status; a background task does the heavy lifting and flips the status to
+  `ready` (or `error`). The UI polls and shows live status.
+
+---
+
+## Key decisions & trade-offs
+
+- **Vision-to-Markdown for ingestion (not plain text extraction).** The brief
+  stresses table-heavy PDFs, where plain extraction produces scrambled numbers.
+  Rendering pages and letting a multimodal model transcribe them preserves table
+  structure. **Trade-off:** more latency and token cost per page, and no OCR for
+  scanned images beyond what the model reads. Mitigated by per-page text
+  fallback so ingestion never hard-fails.
+- **Relevance gate + strict prompt (two independent safety layers).** The gate
+  refuses *before* the LLM when retrieval is weak; the prompt refuses *within*
+  the LLM when context is insufficient. Defense in depth against the single
+  worst outcome: a confident wrong answer.
+- **No raw-PDF storage.** Render's free Postgres is 1GB. We persist extracted
+  text + embeddings, which is all the citation UX needs (snippet + page).
+  **Trade-off:** no "view the original PDF" — documented as a future item.
+- **Raw SQL over an ORM.** pgvector + exact control over the tenancy filter is
+  clearer and less magical in plain parameterized SQL.
+- **Built-in email/password auth.** The brief wants to see auth built, not
+  outsourced. bcrypt + JWT in an httpOnly cookie.
+- **Monorepo with npm workspaces.** One `npm install`, shared types as the
+  single source of truth for the API contract.
+
+## What I chose **not** to build (and why)
+
+| Not built | Why |
+|---|---|
+| Token streaming | Improves perceived speed, not correctness or trust. Fast-follow. |
+| OCR for scanned/image-only PDFs | A materially larger problem; the vision model already reads digital PDFs well. |
+| Original-PDF viewer / raw file storage | Free-tier storage limit; snippet + page citations meet the provenance need. |
+| Sharing / teams / collaboration | The brief emphasizes privacy and isolation — the opposite direction. |
+| Rate limiting / abuse protection | Needed for real production; out of scope for a graded take-home (noted as a risk). |
+| Hybrid (BM25 + vector) search / re-ranking | Vector search + relevance gate is enough for v1; a quality fast-follow. |
+
+## Biggest risks
+
+1. **Hallucination despite grounding.** The gate and prompt reduce it, but no
+   mitigation is perfect. Citations exist precisely so a user can verify before
+   acting. This is the risk I'd watch hardest in production.
+2. **Table-extraction fidelity.** Vision transcription is strong but can misread
+   dense or merged-cell tables. Fallback is plain text.
+3. **Free-tier rate limits.** Groq/Voyage free tiers are finite; a heavy grading
+   session or a very large PDF could throttle. Handled with bounded concurrency
+   and retry-with-backoff; swapping to paid keys removes the ceiling.
+4. **Free-tier hosting.** Render free services cold-start (~30s first request)
+   and free Postgres expires after 30 days. Fine for near-term grading.
+5. **Scanned PDFs.** No dedicated OCR path; such files extract poorly.
+6. **Dependency advisories.** A few dev/build-tool advisories remain (vitest →
+   tinypool, next → postcss/esbuild) — not exposed in the deployed runtime. The
+   file-upload path (multer) was upgraded to 2.x.
+
+---
+
+## AI setup
+
+The assistant rules and the main prompts used to build this are in
+[`CLAUDE.md`](./CLAUDE.md), along with **one documented case where the AI was
+wrong and how it was caught**.
+
+Short version of that case: the AI-written chunk-overlap logic looked correct
+but **duplicated entire tables** into the following chunk (the overlap window
+re-included the whole table). A test written first —
+*"never splits a table across chunks"* — asserted the table header appears in
+exactly one chunk and **failed with two**, surfacing the bug immediately. Fix:
+exclude table rows from overlap, since overlap exists only for prose continuity.
+See `apps/api/src/ingest/chunk.ts` and `chunk.test.ts`.
+
+---
+
+## Local development (without Docker)
+
+```bash
+npm install                 # installs all workspaces
+
+# 1) Start Postgres with pgvector (any pgvector Postgres works)
+docker run -d --name pdfai-pg -e POSTGRES_PASSWORD=postgres \
+  -e POSTGRES_DB=pdfai -p 5433:5432 pgvector/pgvector:pg16
+
+# 2) Configure the API — copy .env.example and fill in keys
+cp .env.example apps/api/.env   # set GROQ_API_KEY, VOYAGE_API_KEY
+
+# 3) Run both apps
+npm run dev:api      # http://localhost:4000
+npm run dev:web      # http://localhost:3000
+```
+
+### Tests
+
+```bash
+npm test             # API test suite (needs the Postgres above running)
+```
+
+39 tests cover: schema + pgvector, auth + isolation, the AI seam (mocked),
+the table-aware chunker, PDF rendering/extraction, the ingestion pipeline,
+document versioning + hard delete, and the retrieval relevance gate + citations.
+
+---
+
+## Deploy
+
+**API + database → Render** (one blueprint):
+
+1. Push this repo to GitHub.
+2. In Render: **New → Blueprint**, point at the repo. `render.yaml` provisions
+   the Dockerized API and a free Postgres with pgvector.
+3. Set the `sync: false` env vars in the Render dashboard: `GROQ_API_KEY`,
+   `VOYAGE_API_KEY`, and `WEB_ORIGIN` (your Vercel URL, below).
+4. The schema (including `CREATE EXTENSION vector`) is applied automatically on
+   first boot.
+
+**Web → Vercel:**
+
+1. **New Project** → import the repo → set **Root Directory = `apps/web`**.
+2. Add env var `NEXT_PUBLIC_API_URL` = your Render API URL.
+3. Deploy. Then set `WEB_ORIGIN` on Render to the resulting Vercel URL (for CORS)
+   and redeploy the API.
+
+---
+
+## Project layout
+
+```
+apps/api/src/
+  auth/        signup/login/me/logout, JWT cookie, authRequired gate
+  ai/          provider seam: embeddings (Voyage) + llm/vision (Groq)
+  ingest/      pdf render, table-aware chunker, async pipeline
+  documents/   upload/list/status/delete + versioning
+  chat/        user-scoped retrieval, relevance gate, grounded answers
+apps/web/src/
+  app/         login, signup, main shell (auth-gated)
+  components/  AuthForm, UploadButton, DocumentList, Chat, Citation
+  lib/api.ts   typed fetch client (sends the auth cookie)
+packages/shared/src/types.ts   the API contract
+```

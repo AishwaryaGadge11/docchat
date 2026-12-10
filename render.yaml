@@ -1,0 +1,34 @@
+# Render blueprint: deploys the API (Docker) + a managed Postgres with pgvector.
+# The web app deploys separately to Vercel (see README).
+databases:
+  - name: pdfai-db
+    plan: free
+    postgresMajorVersion: '16'
+
+services:
+  - type: web
+    name: pdfai-api
+    runtime: docker
+    dockerfilePath: apps/api/Dockerfile
+    dockerContext: .
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: pdfai-db
+          property: connectionString
+      - key: DATABASE_SSL
+        value: 'true'
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: '4000'
+      - key: JWT_SECRET
+        generateValue: true # Render generates a strong secret
+      - key: WEB_ORIGIN
+        sync: false # set to your Vercel URL after the web deploy
+      - key: GROQ_API_KEY
+        sync: false # paste your Groq key in the Render dashboard
+      - key: VOYAGE_API_KEY
+        sync: false # paste your Voyage key in the Render dashboard

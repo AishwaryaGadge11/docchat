@@ -13,14 +13,13 @@ throughout: Next.js + Tailwind frontend, Express backend, Postgres + pgvector.
 
 ## Quick start (one command)
 
-Prerequisites: **Docker** and two free API keys —
-[Groq](https://console.groq.com) (LLM + vision) and
-[Voyage AI](https://dashboard.voyageai.com) (embeddings).
+Prerequisites: **Docker** and one free API key —
+[Groq](https://console.groq.com) (the LLM). Embeddings run **locally in-process**
+(no key, no rate limits), so Groq is the only key you need.
 
 ```bash
 # from the repo root
 export GROQ_API_KEY=your_groq_key
-export VOYAGE_API_KEY=your_voyage_key
 docker compose up --build
 ```
 
@@ -67,13 +66,13 @@ apps/api   Express + TypeScript               → Render (Docker)
 packages/shared   Shared API-contract types (used by both ends)
 ```
 
-- **Models (free tiers, all env-configurable):** Groq `openai/gpt-oss-120b`
-  (answers), Groq `llama-4-scout` (page-image → Markdown), Voyage
-  `voyage-3.5-lite` (1024-dim embeddings). All behind a thin provider seam in
-  `apps/api/src/ai/`, so switching models or providers is a localized change.
-  Groq account catalogs differ, so model names are overridable via
-  `GROQ_CHAT_MODEL` / `GROQ_VISION_MODEL` / `VOYAGE_MODEL` (check yours at
-  `GET /openai/v1/models`).
+- **Models:** Groq `openai/gpt-oss-120b` (answers) + Groq `llama-4-scout`
+  (page-image → Markdown); embeddings from **`all-MiniLM-L6-v2` running locally**
+  in-process (384-dim, no API, no rate limits). All behind a thin provider seam
+  in `apps/api/src/ai/`. Groq account catalogs differ, so model names are
+  overridable via `GROQ_CHAT_MODEL` / `GROQ_VISION_MODEL` (check yours at
+  `GET /openai/v1/models`). Set `EMBEDDING_PROVIDER=voyage` (+ `VOYAGE_API_KEY`,
+  `EMBEDDING_DIM=1024`) to use the Voyage API instead.
 - **Graceful degradation:** if the configured vision model isn't available on
   your account, ingestion automatically falls back to plain-text extraction per
   page — the upload still succeeds, it just loses strict table structure.
@@ -123,13 +122,18 @@ packages/shared   Shared API-contract types (used by both ends)
    acting. This is the risk I'd watch hardest in production.
 2. **Table-extraction fidelity.** Vision transcription is strong but can misread
    dense or merged-cell tables. Fallback is plain text.
-3. **Free-tier rate limits.** Groq/Voyage free tiers are finite; a heavy grading
-   session or a very large PDF could throttle. Handled with bounded concurrency
-   and retry-with-backoff; swapping to paid keys removes the ceiling.
-4. **Free-tier hosting.** Render free services cold-start (~30s first request)
+3. **Groq free-tier rate limits.** Groq's free tier is finite; a heavy grading
+   session could throttle answers. Handled with retry-with-backoff; a paid key
+   removes the ceiling. (Embeddings run locally, so they have no such limit —
+   this was a deliberate switch after Voyage's no-card free tier throttled at
+   3 req/min on larger PDFs.)
+4. **Local-embeddings memory.** The in-process embedding model adds ~150–250MB
+   of runtime memory. Comfortable locally; **tight on Render's 512MB free tier**
+   — bump the instance or set `EMBEDDING_PROVIDER=voyage` if it OOMs.
+5. **Free-tier hosting.** Render free services cold-start (~30s first request)
    and free Postgres expires after 30 days. Fine for near-term grading.
-5. **Scanned PDFs.** No dedicated OCR path; such files extract poorly.
-6. **Dependency advisories.** A few dev/build-tool advisories remain (vitest →
+6. **Scanned PDFs.** No dedicated OCR path; such files extract poorly.
+7. **Dependency advisories.** A few dev/build-tool advisories remain (vitest →
    tinypool, next → postcss/esbuild) — not exposed in the deployed runtime. The
    file-upload path (multer) was upgraded to 2.x.
 
@@ -167,8 +171,8 @@ npm install                 # installs all workspaces
 docker run -d --name pdfai-pg -e POSTGRES_PASSWORD=postgres \
   -e POSTGRES_DB=pdfai -p 5433:5432 pgvector/pgvector:pg16
 
-# 2) Configure the API — copy .env.example and fill in keys
-cp .env.example apps/api/.env   # set GROQ_API_KEY, VOYAGE_API_KEY
+# 2) Configure the API — copy .env.example and add your Groq key
+cp .env.example apps/api/.env   # set GROQ_API_KEY (embeddings are local)
 
 # 3) Run both apps
 npm run dev:api      # http://localhost:4000

@@ -3,26 +3,83 @@
 @tailwind utilities;
 
 :root {
-  --bg: #f7f6f3;
+  --paper: #f6f6f2;
   --panel: #ffffff;
-  --ink: #1a1a2e;
-  --muted: #6b6b80;
-  --accent: #4f46e5;
-  --border: #e6e4df;
+  --ink: #19201c;
+  --muted: #667066;
+  --line: #e3e4dd;
+  --pine: #1e4635;
+  --pine-700: #163525;
+  --amber: #b8791b;
+  --amber-wash: #f7efdd;
 }
 
 html,
 body {
-  background: var(--bg);
+  background: var(--paper);
   color: var(--ink);
   -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
 
-/* Thin, unobtrusive scrollbars for the document & chat panes. */
+h1,
+h2,
+h3,
+.font-display {
+  font-family: var(--font-display), Georgia, serif;
+}
+
+/* Selected text picks up the evidence colour. */
+::selection {
+  background: var(--amber-wash);
+  color: var(--ink);
+}
+
+/* Visible, consistent keyboard focus everywhere. */
+:focus-visible {
+  outline: 2px solid var(--pine);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
 .scroll-thin::-webkit-scrollbar {
   width: 8px;
 }
 .scroll-thin::-webkit-scrollbar-thumb {
-  background: #d8d6d0;
+  background: #d7d8d0;
   border-radius: 999px;
+}
+.scroll-thin::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+@layer components {
+  .btn-primary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    border-radius: 0.6rem;
+    background: var(--pine);
+    color: #fff;
+    padding: 0.6rem 1rem;
+    font-size: 0.9rem;
+    font-weight: 500;
+    transition: background-color 0.15s;
+  }
+  .btn-primary:hover {
+    background: var(--pine-700);
+  }
+  .btn-primary:disabled {
+    opacity: 0.45;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }

@@ -60,10 +60,10 @@ export function UploadButton({
           if (file) void handleFile(file);
         }}
         onClick={() => inputRef.current?.click()}
-        className={`cursor-pointer rounded-xl border-2 border-dashed px-4 py-6 text-center text-sm transition ${
+        className={`cursor-pointer rounded-xl border border-dashed px-4 py-7 text-center text-sm transition ${
           dragging
-            ? 'border-[var(--accent)] bg-indigo-50'
-            : 'border-[var(--border)] hover:border-[var(--accent)]'
+            ? 'border-[var(--pine)] bg-[var(--amber-wash)]/40'
+            : 'border-[var(--line)] hover:border-[var(--pine)]'
         }`}
       >
         <input
@@ -80,14 +80,14 @@ export function UploadButton({
           <span className="text-[var(--muted)]">Uploading…</span>
         ) : (
           <>
-            <span className="font-medium text-[var(--accent)]">Upload a PDF</span>
-            <span className="block text-xs text-[var(--muted)]">
-              or drag &amp; drop here
+            <span className="font-medium text-[var(--pine)]">Add a PDF</span>
+            <span className="mt-0.5 block text-xs text-[var(--muted)]">
+              or drag one here
             </span>
           </>
         )}
       </div>
-      {error && <p className="mt-2 text-xs text-red-600">{error}</p>}
+      {error && <p className="mt-2 text-xs text-[#a23b2d]">{error}</p>}
     </div>
   );
 }

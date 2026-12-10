@@ -6,6 +6,8 @@ import { chat, visionToMarkdown } from './llm.js';
 beforeAll(() => {
   config.VOYAGE_API_KEY = 'test-voyage-key';
   config.GROQ_API_KEY = 'test-groq-key';
+  // These tests exercise the Voyage HTTP path specifically.
+  config.EMBEDDING_PROVIDER = 'voyage';
 });
 
 afterEach(() => {

@@ -7,6 +7,7 @@ import { api } from '@/lib/api';
 import { DocumentList } from '@/components/DocumentList';
 import { UploadButton } from '@/components/UploadButton';
 import { Chat } from '@/components/Chat';
+import { Mark } from '@/components/AuthForm';
 
 export default function Home() {
   const router = useRouter();
@@ -69,13 +70,16 @@ export default function Home() {
 
   return (
     <div className="flex h-screen flex-col">
-      <header className="flex items-center justify-between border-b border-[var(--border)] bg-[var(--panel)] px-6 py-3">
-        <h1 className="text-lg font-semibold tracking-tight">DocChat</h1>
-        <div className="flex items-center gap-4 text-sm">
-          <span className="text-[var(--muted)]">{user?.email}</span>
+      <header className="flex items-center justify-between border-b border-[var(--line)] bg-[var(--panel)] px-5 py-3">
+        <div className="flex items-center gap-2">
+          <Mark className="h-6 w-6" />
+          <span className="font-display text-lg text-[var(--ink)]">DocChat</span>
+        </div>
+        <div className="flex items-center gap-3 text-sm">
+          <span className="hidden text-[var(--muted)] sm:inline">{user?.email}</span>
           <button
             onClick={logout}
-            className="rounded-lg border border-[var(--border)] px-3 py-1.5 transition hover:bg-black/5"
+            className="rounded-lg px-3 py-1.5 text-[var(--muted)] transition hover:bg-black/[0.04] hover:text-[var(--ink)]"
           >
             Log out
           </button>
@@ -83,7 +87,7 @@ export default function Home() {
       </header>
 
       <div className="flex min-h-0 flex-1">
-        <aside className="scroll-thin w-80 shrink-0 overflow-y-auto border-r border-[var(--border)] bg-[var(--panel)] p-4">
+        <aside className="scroll-thin flex w-[19rem] shrink-0 flex-col overflow-y-auto border-r border-[var(--line)] bg-[var(--panel)] p-4">
           <UploadButton documents={documents} onUploaded={refreshDocs} />
           <DocumentList
             documents={documents}

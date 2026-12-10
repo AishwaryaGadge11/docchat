@@ -1,4 +1,5 @@
 import { afterAll, describe, expect, it } from 'vitest';
+import { EMBEDDING_DIM } from './config.js';
 import { initSchema, pool, query } from './db.js';
 
 describe('db + schema', () => {
@@ -29,9 +30,9 @@ describe('db + schema', () => {
     await query('DELETE FROM users WHERE id = $1', [inserted.rows[0].id]);
   });
 
-  it('chunks table accepts a 1024-dim embedding', async () => {
+  it('chunks table accepts an EMBEDDING_DIM embedding', async () => {
     // Confirms the pgvector column dimension matches EMBEDDING_DIM.
-    const vec = `[${Array(1024).fill(0).join(',')}]`;
+    const vec = `[${Array(EMBEDDING_DIM).fill(0).join(',')}]`;
     const u = await query<{ id: string }>(
       'INSERT INTO users (email, password_hash) VALUES ($1, $2) RETURNING id',
       [`vec-${Date.now()}@example.com`, 'h'],

@@ -30,69 +30,107 @@ export function AuthForm({ mode }: { mode: 'login' | 'signup' }) {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center px-4">
-      <div className="w-full max-w-sm">
-        <div className="mb-8 text-center">
-          <h1 className="text-2xl font-semibold tracking-tight">DocChat</h1>
-          <p className="mt-1 text-sm text-[var(--muted)]">
-            Grounded answers from your own documents.
+    <div className="flex min-h-screen flex-col items-center justify-center px-5 py-12">
+      <div className="w-full max-w-[25rem]">
+        <header className="mb-9">
+          <div className="mb-3 flex items-center gap-2">
+            <Mark />
+            <span className="font-display text-xl text-[var(--ink)]">DocChat</span>
+          </div>
+          <h1 className="font-display text-[2rem] leading-[1.15] text-[var(--ink)]">
+            Answers from your own documents, with the receipts.
+          </h1>
+          <p className="mt-3 text-[0.95rem] leading-relaxed text-[var(--muted)]">
+            Ask questions in plain language. Every answer shows the source it came
+            from — and says so plainly when the answer isn&apos;t in your files.
           </p>
-        </div>
+        </header>
 
-        <form
-          onSubmit={onSubmit}
-          className="rounded-2xl border border-[var(--border)] bg-[var(--panel)] p-6 shadow-sm"
-        >
-          <h2 className="mb-4 text-lg font-medium">
-            {isSignup ? 'Create your account' : 'Welcome back'}
-          </h2>
-
-          <label className="block text-sm font-medium">Email</label>
-          <input
-            type="email"
-            required
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            className="mt-1 mb-4 w-full rounded-lg border border-[var(--border)] px-3 py-2 text-sm outline-none focus:border-[var(--accent)]"
-            placeholder="you@example.com"
-          />
-
-          <label className="block text-sm font-medium">Password</label>
-          <input
-            type="password"
-            required
-            minLength={8}
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            className="mt-1 w-full rounded-lg border border-[var(--border)] px-3 py-2 text-sm outline-none focus:border-[var(--accent)]"
-            placeholder={isSignup ? 'At least 8 characters' : '••••••••'}
-          />
+        <form onSubmit={onSubmit}>
+          <div className="space-y-4">
+            <Field label="Email">
+              <input
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className="input"
+                placeholder="you@example.com"
+                autoComplete="email"
+              />
+            </Field>
+            <Field label="Password">
+              <input
+                type="password"
+                required
+                minLength={8}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="input"
+                placeholder={isSignup ? 'At least 8 characters' : 'Your password'}
+                autoComplete={isSignup ? 'new-password' : 'current-password'}
+              />
+            </Field>
+          </div>
 
           {error && (
-            <p className="mt-3 text-sm text-red-600" role="alert">
+            <p className="mt-4 text-sm text-[#a23b2d]" role="alert">
               {error}
             </p>
           )}
 
-          <button
-            type="submit"
-            disabled={loading}
-            className="mt-5 w-full rounded-lg bg-[var(--accent)] py-2.5 text-sm font-medium text-white transition hover:opacity-90 disabled:opacity-50"
-          >
-            {loading ? 'Please wait…' : isSignup ? 'Sign up' : 'Log in'}
+          <button type="submit" disabled={loading} className="btn-primary mt-6 w-full">
+            {loading ? 'One moment…' : isSignup ? 'Create account' : 'Log in'}
           </button>
-
-          <p className="mt-4 text-center text-sm text-[var(--muted)]">
-            {isSignup ? 'Already have an account? ' : "Don't have an account? "}
-            <Link
-              href={isSignup ? '/login' : '/signup'}
-              className="font-medium text-[var(--accent)] hover:underline"
-            >
-              {isSignup ? 'Log in' : 'Sign up'}
-            </Link>
-          </p>
         </form>
+
+        <p className="mt-6 text-sm text-[var(--muted)]">
+          {isSignup ? 'Already have an account? ' : 'New here? '}
+          <Link
+            href={isSignup ? '/login' : '/signup'}
+            className="font-medium text-[var(--pine)] underline-offset-4 hover:underline"
+          >
+            {isSignup ? 'Log in' : 'Create an account'}
+          </Link>
+        </p>
       </div>
+
+      <style jsx>{`
+        .input {
+          width: 100%;
+          border-radius: 0.6rem;
+          border: 1px solid var(--line);
+          background: var(--panel);
+          padding: 0.6rem 0.8rem;
+          font-size: 0.925rem;
+          outline: none;
+          transition: border-color 0.15s;
+        }
+        .input:focus {
+          border-color: var(--pine);
+        }
+      `}</style>
     </div>
+  );
+}
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <label className="block">
+      <span className="mb-1.5 block text-sm font-medium text-[var(--ink)]">{label}</span>
+      {children}
+    </label>
+  );
+}
+
+/** A small document-with-a-highlighted-line mark: the product in one glyph. */
+export function Mark({ className = 'h-6 w-6' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
+      <rect x="4" y="2.5" width="16" height="19" rx="2.5" fill="var(--pine)" />
+      <rect x="7.5" y="7" width="9" height="1.6" rx="0.8" fill="#ffffff" opacity="0.65" />
+      <rect x="7.5" y="10.5" width="9" height="1.6" rx="0.8" fill="#ffffff" opacity="0.65" />
+      <rect x="7.5" y="14" width="6.5" height="2.2" rx="1.1" fill="var(--amber)" />
+    </svg>
   );
 }

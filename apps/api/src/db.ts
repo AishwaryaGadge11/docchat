@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
-import { config } from './config.js';
+import { config, EMBEDDING_DIM } from './config.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -37,10 +37,41 @@ export async function waitForDb(
   }
 }
 
+/** Drop the chunks table if its embedding dimension no longer matches
+ *  EMBEDDING_DIM (e.g. after switching embedding provider). Chunks are
+ *  re-derived from uploads, so this is safe. */
+async function migrateEmbeddingDim(): Promise<void> {
+  const res = await pool.query<{ type: string }>(
+    `SELECT format_type(atttypid, atttypmod) AS type
+     FROM pg_attribute
+     WHERE attrelid = 'chunks'::regclass AND attname = 'embedding'`,
+  );
+  const current = res.rows[0]?.type; // e.g. "vector(1024)"
+  if (!current) return; // table doesn't exist yet
+  const match = current.match(/\((\d+)\)/);
+  const currentDim = match ? Number(match[1]) : null;
+  if (currentDim !== null && currentDim !== EMBEDDING_DIM) {
+    // eslint-disable-next-line no-console
+    console.log(
+      `Embedding dimension changed (${currentDim} → ${EMBEDDING_DIM}); rebuilding chunks table.`,
+    );
+    await pool.query('DROP TABLE IF EXISTS chunks CASCADE');
+  }
+}
+
 /** Apply the schema. Idempotent — safe to run on every boot. */
 export async function initSchema(): Promise<void> {
   const schemaPath = join(__dirname, '..', 'schema.sql');
-  const sql = readFileSync(schemaPath, 'utf8');
+  const sql = readFileSync(schemaPath, 'utf8').replace(
+    /__EMBDIM__/g,
+    String(EMBEDDING_DIM),
+  );
+  // 'chunks'::regclass throws if the table is absent, so guard it.
+  try {
+    await migrateEmbeddingDim();
+  } catch {
+    /* chunks table not created yet — nothing to migrate */
+  }
   await pool.query(sql);
 }
 

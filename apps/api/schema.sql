@@ -44,7 +44,7 @@ CREATE TABLE IF NOT EXISTS chunks (
   page        INTEGER NOT NULL,
   chunk_index INTEGER NOT NULL,
   text        TEXT NOT NULL,
-  embedding   vector(1024) NOT NULL
+  embedding   vector(__EMBDIM__) NOT NULL
 );
 
 -- Chat history -------------------------------------------------------------

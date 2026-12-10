@@ -84,26 +84,22 @@ export function Chat({
 
   return (
     <div className="flex h-full flex-col">
-      <div className="border-b border-[var(--border)] px-6 py-3">
-        <h2 className="text-sm font-medium">
-          Asking <span className="text-[var(--accent)]">{scopeLabel}</span>
+      <div className="border-b border-[var(--line)] px-6 py-3.5">
+        <h2 className="text-sm text-[var(--muted)]">
+          Asking <span className="font-medium text-[var(--ink)]">{scopeLabel}</span>
         </h2>
-        <p className="text-xs text-[var(--muted)]">
-          {readyCount} document{readyCount === 1 ? '' : 's'} ready · answers are
-          grounded and cited
-        </p>
       </div>
 
-      <div className="scroll-thin flex-1 space-y-5 overflow-y-auto px-6 py-5">
+      <div className="scroll-thin flex-1 space-y-5 overflow-y-auto px-6 py-6">
         {turns.length === 0 && (
-          <div className="mx-auto mt-10 max-w-md text-center text-sm text-[var(--muted)]">
-            <p className="text-base font-medium text-[var(--ink)]">
-              Ask a question about your documents
+          <div className="mx-auto mt-16 max-w-sm text-center">
+            <p className="font-display text-2xl leading-snug text-[var(--ink)]">
+              What do your documents say?
             </p>
-            <p className="mt-2">
-              Answers come only from what&apos;s in your uploads, with citations
-              you can check. If the answer isn&apos;t there, you&apos;ll be told
-              — not guessed at.
+            <p className="mt-3 text-sm leading-relaxed text-[var(--muted)]">
+              Answers come only from your uploads, each marked with the source it
+              came from. When the answer isn&apos;t in your files, you&apos;ll hear
+              that — not a guess.
             </p>
           </div>
         )}
@@ -111,20 +107,20 @@ export function Chat({
         {turns.map((turn, i) =>
           turn.role === 'user' ? (
             <div key={i} className="flex justify-end">
-              <div className="max-w-[80%] rounded-2xl rounded-br-sm bg-[var(--accent)] px-4 py-2.5 text-sm text-white">
+              <div className="max-w-[80%] rounded-2xl rounded-br-sm bg-[var(--pine)] px-4 py-2.5 text-sm text-white">
                 {turn.content}
               </div>
             </div>
           ) : (
             <div key={i} className="flex justify-start">
               <div
-                className={`max-w-[85%] rounded-2xl rounded-bl-sm border px-4 py-3 text-sm ${
+                className={`max-w-[42rem] rounded-2xl rounded-bl-sm px-4 py-3 text-sm ${
                   turn.refused
-                    ? 'border-dashed border-[var(--border)] bg-transparent text-[var(--muted)]'
-                    : 'border-[var(--border)] bg-[var(--panel)]'
+                    ? 'border border-dashed border-[var(--line)] italic text-[var(--muted)]'
+                    : 'border border-[var(--line)] bg-[var(--panel)] shadow-[0_1px_2px_rgba(25,32,28,0.04)]'
                 }`}
               >
-                <p className="whitespace-pre-wrap">{turn.content}</p>
+                <p className="whitespace-pre-wrap leading-relaxed">{turn.content}</p>
                 {!turn.refused && <CitationChips citations={turn.citations} />}
               </div>
             </div>
@@ -133,7 +129,7 @@ export function Chat({
 
         {loading && (
           <div className="flex justify-start">
-            <div className="rounded-2xl rounded-bl-sm border border-[var(--border)] bg-[var(--panel)] px-4 py-3 text-sm text-[var(--muted)]">
+            <div className="rounded-2xl rounded-bl-sm border border-[var(--line)] bg-[var(--panel)] px-4 py-3 text-sm text-[var(--muted)]">
               <span className="inline-flex gap-1">
                 <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-[var(--muted)]" />
                 <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-[var(--muted)] [animation-delay:150ms]" />
@@ -147,10 +143,10 @@ export function Chat({
 
       <form
         onSubmit={onSubmit}
-        className="border-t border-[var(--border)] px-6 py-4"
+        className="border-t border-[var(--line)] px-6 py-4"
       >
-        {error && <p className="mb-2 text-xs text-red-600">{error}</p>}
-        <div className="flex items-end gap-2">
+        {error && <p className="mb-2 text-xs text-[#a23b2d]">{error}</p>}
+        <div className="flex items-end gap-2 rounded-2xl border border-[var(--line)] bg-[var(--panel)] p-1.5 transition focus-within:border-[var(--pine)]">
           <textarea
             value={input}
             onChange={(e) => setInput(e.target.value)}
@@ -163,16 +159,16 @@ export function Chat({
             rows={1}
             placeholder={
               readyCount === 0
-                ? 'Upload and process a document first…'
+                ? 'Add a document to begin…'
                 : `Ask about ${scopeLabel}…`
             }
             disabled={readyCount === 0}
-            className="max-h-32 flex-1 resize-none rounded-xl border border-[var(--border)] px-4 py-2.5 text-sm outline-none focus:border-[var(--accent)] disabled:opacity-60"
+            className="max-h-32 flex-1 resize-none bg-transparent px-3 py-1.5 text-sm outline-none placeholder:text-[var(--muted)] disabled:opacity-60"
           />
           <button
             type="submit"
             disabled={loading || !input.trim() || readyCount === 0}
-            className="rounded-xl bg-[var(--accent)] px-4 py-2.5 text-sm font-medium text-white transition hover:opacity-90 disabled:opacity-40"
+            className="btn-primary shrink-0"
           >
             Ask
           </button>

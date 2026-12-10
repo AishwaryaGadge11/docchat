@@ -20,7 +20,14 @@ const schema = z.object({
   GROQ_VISION_MODEL: z
     .string()
     .default('meta-llama/llama-4-scout-17b-16e-instruct'),
+  // Embeddings: 'local' runs a model in-process (free, no API, no rate limits);
+  // 'voyage' uses the Voyage API (set EMBEDDING_DIM=1024 and VOYAGE_API_KEY).
+  EMBEDDING_PROVIDER: z.enum(['local', 'voyage']).default('local'),
   VOYAGE_MODEL: z.string().default('voyage-3.5-lite'),
+  // Max cosine distance for a chunk to count as relevant (pre-LLM refusal gate).
+  // Distance scales differ by embedding model, so this is provider-tuned.
+  // Blank = use the per-provider default.
+  RELEVANCE_MAX_DISTANCE: z.string().default(''),
   WEB_ORIGIN: z.string().default('http://localhost:3000'),
   PORT: z.coerce.number().default(4000),
   NODE_ENV: z.string().default('development'),
@@ -43,5 +50,14 @@ export const config = {
   isProd,
 };
 
-/** Fixed embedding dimension (voyage-3.5-lite). Must match the pgvector column. */
-export const EMBEDDING_DIM = 1024;
+/** Embedding dimension. Must match the pgvector column (auto-migrated on boot).
+ *  384 = all-MiniLM-L6-v2 (local default). Set to 1024 for voyage-3.5-lite. */
+export const EMBEDDING_DIM = config.EMBEDDING_PROVIDER === 'voyage' ? 1024 : 384;
+
+/** Relevance gate threshold, tuned per embedding model (local distances run
+ *  higher than Voyage's). Overridable via RELEVANCE_MAX_DISTANCE. */
+export const RELEVANCE_MAX_DISTANCE = config.RELEVANCE_MAX_DISTANCE
+  ? Number(config.RELEVANCE_MAX_DISTANCE)
+  : config.EMBEDDING_PROVIDER === 'voyage'
+    ? 0.78
+    : 0.95;

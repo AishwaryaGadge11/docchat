@@ -1,10 +1,7 @@
 import type { ChatResponse, Citation } from '@pdf-ai/shared';
+import { RELEVANCE_MAX_DISTANCE } from '../config.js';
 import { chat } from '../ai/llm.js';
 import type { RetrievalResult, RetrievedChunk } from './retrieve.js';
-
-// Relevance gate: if the best match is worse (larger cosine distance) than this,
-// we refuse rather than feed weak context to the model. Tunable; see README.
-const RELEVANCE_MAX_DISTANCE = 0.75;
 
 const REFUSAL_TEXT =
   "I couldn't find anything about that in your documents.";

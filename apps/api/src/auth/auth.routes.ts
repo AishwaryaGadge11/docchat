@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { query } from '../db.js';
+import { ah } from '../http/asyncHandler.js';
 import { authRequired } from './auth.middleware.js';
 import {
   COOKIE_NAME,
@@ -17,7 +18,7 @@ const credsSchema = z.object({
   password: z.string().min(8, 'Password must be at least 8 characters'),
 });
 
-authRouter.post('/signup', async (req, res) => {
+authRouter.post('/signup', ah(async (req, res) => {
   const parsed = credsSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.issues[0].message });
@@ -39,9 +40,9 @@ authRouter.post('/signup', async (req, res) => {
     .cookie(COOKIE_NAME, signToken(user.id), cookieOptions())
     .status(201)
     .json({ user: { id: user.id, email: user.email, createdAt: user.created_at } });
-});
+}));
 
-authRouter.post('/login', async (req, res) => {
+authRouter.post('/login', ah(async (req, res) => {
   const parsed = credsSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: 'Invalid email or password' });
@@ -60,13 +61,13 @@ authRouter.post('/login', async (req, res) => {
   res
     .cookie(COOKIE_NAME, signToken(user.id), cookieOptions())
     .json({ user: { id: user.id, email: user.email, createdAt: user.created_at } });
-});
+}));
 
 authRouter.post('/logout', (_req, res) => {
   res.clearCookie(COOKIE_NAME, { ...cookieOptions(), maxAge: undefined }).json({ ok: true });
 });
 
-authRouter.get('/me', authRequired, async (req, res) => {
+authRouter.get('/me', authRequired, ah(async (req, res) => {
   const found = await query<{ id: string; email: string; created_at: string }>(
     'SELECT id, email, created_at FROM users WHERE id = $1',
     [req.userId],
@@ -77,4 +78,4 @@ authRouter.get('/me', authRequired, async (req, res) => {
     return;
   }
   res.json({ user: { id: user.id, email: user.email, createdAt: user.created_at } });
-});
+}));

@@ -2,7 +2,7 @@ import { config, EMBEDDING_DIM } from '../config.js';
 import { withRetry } from './http.js';
 
 const VOYAGE_URL = 'https://api.voyageai.com/v1/embeddings';
-const MODEL = 'voyage-3.5-lite';
+const MODEL = config.VOYAGE_MODEL;
 
 type InputType = 'document' | 'query';
 

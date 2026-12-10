@@ -56,7 +56,28 @@ The build followed a brainstorm → spec → plan → execute workflow:
    documents API, retrieval + grounded chat, frontend, Docker, deploy."
 4. **Execute:** each task implemented test-first, committed on green.
 
-## One place the AI was wrong, and how it was caught
+## Where the AI was wrong, and how it was caught
+
+### Case 1 (the best one): mocks passed, live testing caught it
+
+**Bug:** The citation parser matched only ASCII `[1]` markers. All unit tests
+passed — but they *mock* the LLM and feed it `[1]`. The first run against the
+**real** Groq model (`gpt-oss-120b`) returned correct grounded answers with
+**empty citations**, because the model cites with CJK brackets: `【1】`,
+`【2†L1-L2】`.
+
+**How it was caught:** A live end-to-end script (`apps/api/scripts/e2e.ts`) that
+ingests a real PDF and asks real questions. The answers were right but
+`citations: []` — obviously wrong for a grounded, cited answer.
+
+**Fix:** Match multiple bracket styles (`/[[【](\d+)/`) and normalize markers to
+`[n]` for display. Added a regression test pinning the `【n】` format.
+
+**Lesson:** mocking the model is necessary for fast unit tests, but it can hide
+real integration mismatches. Always verify the real provider end-to-end before
+claiming it works.
+
+### Case 2: a test-first invariant caught a subtle duplication
 
 **Bug:** The first implementation of the chunker's overlap logic (AI-written)
 duplicated whole tables. The overlap window simply took the last N characters of

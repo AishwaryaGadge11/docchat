@@ -14,6 +14,13 @@ const schema = z.object({
     : z.string().default('dev-insecure-secret-change-me'),
   GROQ_API_KEY: z.string().default(''),
   VOYAGE_API_KEY: z.string().default(''),
+  // Models are configurable because Groq account catalogs differ. Defaults are
+  // the broadly-available ones; override per account if needed.
+  GROQ_CHAT_MODEL: z.string().default('openai/gpt-oss-120b'),
+  GROQ_VISION_MODEL: z
+    .string()
+    .default('meta-llama/llama-4-scout-17b-16e-instruct'),
+  VOYAGE_MODEL: z.string().default('voyage-3.5-lite'),
   WEB_ORIGIN: z.string().default('http://localhost:3000'),
   PORT: z.coerce.number().default(4000),
   NODE_ENV: z.string().default('development'),

@@ -67,10 +67,16 @@ apps/api   Express + TypeScript               → Render (Docker)
 packages/shared   Shared API-contract types (used by both ends)
 ```
 
-- **Models (free tiers):** Groq `llama-3.3-70b-versatile` (answers),
-  Groq `llama-4-scout` (page-image → Markdown), Voyage `voyage-3.5-lite`
-  (1024-dim embeddings). All behind a thin provider seam in `apps/api/src/ai/`,
-  so switching to OpenAI/Anthropic keys is a localized change.
+- **Models (free tiers, all env-configurable):** Groq `openai/gpt-oss-120b`
+  (answers), Groq `llama-4-scout` (page-image → Markdown), Voyage
+  `voyage-3.5-lite` (1024-dim embeddings). All behind a thin provider seam in
+  `apps/api/src/ai/`, so switching models or providers is a localized change.
+  Groq account catalogs differ, so model names are overridable via
+  `GROQ_CHAT_MODEL` / `GROQ_VISION_MODEL` / `VOYAGE_MODEL` (check yours at
+  `GET /openai/v1/models`).
+- **Graceful degradation:** if the configured vision model isn't available on
+  your account, ingestion automatically falls back to plain-text extraction per
+  page — the upload still succeeds, it just loses strict table structure.
 - **Ingestion is asynchronous:** upload returns immediately with a `processing`
   status; a background task does the heavy lifting and flips the status to
   `ready` (or `error`). The UI polls and shows live status.
@@ -132,16 +138,23 @@ packages/shared   Shared API-contract types (used by both ends)
 ## AI setup
 
 The assistant rules and the main prompts used to build this are in
-[`CLAUDE.md`](./CLAUDE.md), along with **one documented case where the AI was
-wrong and how it was caught**.
+[`CLAUDE.md`](./CLAUDE.md), along with documented cases where the AI was wrong
+and how they were caught.
 
-Short version of that case: the AI-written chunk-overlap logic looked correct
-but **duplicated entire tables** into the following chunk (the overlap window
-re-included the whole table). A test written first —
-*"never splits a table across chunks"* — asserted the table header appears in
-exactly one chunk and **failed with two**, surfacing the bug immediately. Fix:
-exclude table rows from overlap, since overlap exists only for prose continuity.
-See `apps/api/src/ingest/chunk.ts` and `chunk.test.ts`.
+**The most instructive case (mocks passed, live testing caught it):** the
+AI-written citation parser matched only ASCII `[1]` markers. In unit tests —
+which *mock* the model and feed it `[1]` — everything passed. But the first run
+against the **real** Groq model (`gpt-oss-120b`) produced correct, grounded
+answers with **zero citations**, because that model cites with CJK brackets like
+`【1】` and `【2†L1-L2】`. The lesson: mocking the model hid a real
+integration mismatch; a live end-to-end run (`apps/api/scripts/e2e.ts`) exposed
+it. Fix: match multiple bracket styles and normalize them to `[n]` for display,
+with a regression test pinning the `【n】` format. See `apps/api/src/chat/answer.ts`.
+
+A second case (caught by a test-first invariant): the chunk-overlap logic
+**duplicated entire tables** into the next chunk. The test *"never splits a
+table across chunks"* asserted the table header appears in exactly one chunk and
+**failed with two**. Fix: exclude table rows from the prose-overlap window.
 
 ---
 
@@ -168,9 +181,17 @@ npm run dev:web      # http://localhost:3000
 npm test             # API test suite (needs the Postgres above running)
 ```
 
-39 tests cover: schema + pgvector, auth + isolation, the AI seam (mocked),
+40 tests cover: schema + pgvector, auth + isolation, the AI seam (mocked),
 the table-aware chunker, PDF rendering/extraction, the ingestion pipeline,
 document versioning + hard delete, and the retrieval relevance gate + citations.
+
+For a **live** end-to-end check against the real Groq + Voyage APIs (ingest a
+PDF, ask grounded questions, confirm a refusal), with keys set in
+`apps/api/.env`:
+
+```bash
+cd apps/api && npx tsx scripts/e2e.ts /path/to/any.pdf
+```
 
 ---
 

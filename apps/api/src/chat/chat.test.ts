@@ -61,6 +61,17 @@ describe('answer() grounding', () => {
     expect(res.citations[0].documentName).toBe('handbook.pdf');
   });
 
+  it('extracts citations from CJK-style 【n】 markers and normalizes them', async () => {
+    // Regression: gpt-oss cites with 【1】 / 【2†L1-L2】, not ASCII [1].
+    chatMock.mockResolvedValueOnce('The deadline is 48 hours 【1†L1-L2】.');
+    const res = await answer('deadline?', { chunks: [chunk(0.3)], bestDistance: 0.3 });
+    expect(res.refused).toBe(false);
+    expect(res.citations).toHaveLength(1);
+    expect(res.citations[0].page).toBe(3);
+    expect(res.answer).toContain('[1]'); // normalized for display
+    expect(res.answer).not.toContain('【');
+  });
+
   it('refuses when the model returns INSUFFICIENT_CONTEXT', async () => {
     chatMock.mockResolvedValueOnce('INSUFFICIENT_CONTEXT');
     const res = await answer('unrelated', { chunks: [chunk(0.3)], bestDistance: 0.3 });

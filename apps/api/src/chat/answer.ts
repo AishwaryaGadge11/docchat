@@ -32,14 +32,24 @@ function snippet(text: string): string {
   return clean.length > 240 ? `${clean.slice(0, 240)}…` : clean;
 }
 
-/** Collect citations for the [n] markers the model actually used, deduped by
+// Models cite sources with varied bracket styles: ASCII [1], CJK 【1】,
+// sometimes with suffixes like 【2†L1-L2】. Match a source number after any
+// opening bracket we've seen in practice.
+const CITE_MARKER = /[[【](\d+)/g;
+
+/** Rewrite every citation marker to a clean ASCII [n] for consistent display. */
+export function normalizeMarkers(text: string): string {
+  return text.replace(/【(\d+)(?:†[^】]*)?】/g, '[$1]');
+}
+
+/** Collect citations for the markers the model actually used, deduped by
  *  (document, page). */
 function citationsFromAnswer(
   answer: string,
   chunks: RetrievedChunk[],
 ): Citation[] {
   const used = new Set<number>();
-  for (const m of answer.matchAll(/\[(\d+)\]/g)) {
+  for (const m of answer.matchAll(CITE_MARKER)) {
     const n = Number(m[1]);
     if (n >= 1 && n <= chunks.length) used.add(n);
   }
@@ -89,5 +99,5 @@ export async function answer(
   }
 
   const citations = citationsFromAnswer(text, retrieval.chunks);
-  return { answer: text, citations, refused: false };
+  return { answer: normalizeMarkers(text), citations, refused: false };
 }

@@ -2,8 +2,8 @@ import { config } from '../config.js';
 import { withRetry } from './http.js';
 
 const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions';
-const CHAT_MODEL = 'llama-3.3-70b-versatile';
-const VISION_MODEL = 'meta-llama/llama-4-scout-17b-16e-instruct';
+const CHAT_MODEL = config.GROQ_CHAT_MODEL;
+const VISION_MODEL = config.GROQ_VISION_MODEL;
 
 export interface ChatMessage {
   role: 'system' | 'user' | 'assistant';

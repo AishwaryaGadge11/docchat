@@ -17,6 +17,11 @@ const schema = z.object({
   WEB_ORIGIN: z.string().default('http://localhost:3000'),
   PORT: z.coerce.number().default(4000),
   NODE_ENV: z.string().default('development'),
+  // Managed Postgres (e.g. Render) requires SSL; local Postgres cannot do it.
+  DATABASE_SSL: z
+    .string()
+    .default('false')
+    .transform((v) => v === 'true'),
 });
 
 const parsed = schema.safeParse(process.env);

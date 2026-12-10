@@ -1,8 +1,9 @@
 import { createApp } from './app.js';
 import { config } from './config.js';
-import { initSchema } from './db.js';
+import { initSchema, waitForDb } from './db.js';
 
 async function main(): Promise<void> {
+  await waitForDb();
   await initSchema();
   const app = createApp();
   app.listen(config.PORT, () => {

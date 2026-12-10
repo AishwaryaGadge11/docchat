@@ -42,6 +42,13 @@ h3,
   border-radius: 4px;
 }
 
+/* Text fields show focus via their own (or their container's) border, so
+   skip the extra outline ring that would read as a second border. */
+input:focus-visible,
+textarea:focus-visible {
+  outline: none;
+}
+
 .scroll-thin::-webkit-scrollbar {
   width: 8px;
 }

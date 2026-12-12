@@ -26,7 +26,7 @@ h1,
 h2,
 h3,
 .font-display {
-  font-family: var(--font-display), Georgia, serif;
+  font-family: Georgia, Cambria, 'Times New Roman', serif;
 }
 
 /* Selected text picks up the evidence colour. */
